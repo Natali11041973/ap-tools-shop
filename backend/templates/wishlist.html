@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="mb-4">❤️ Избранное</h1>
+
+<div id="wishlist-items" class="row">
+    <div class="text-center">Загрузка...</div>
+</div>
+
+<script>
+    const token = localStorage.getItem('auth_token');
+
+    if (!token) {
+        document.getElementById('wishlist-items').innerHTML = '<div class="alert alert-warning">Пожалуйста, <a href="/login/">войдите</a> чтобы увидеть избранное</div>';
+    } else {
+        fetch('/api/wishlist/', {
+            headers: { 'Authorization': `Token ${token}` }
+        })
+        .then(res => res.json())
+        .then(data => {
+            const container = document.getElementById('wishlist-items');
+            container.innerHTML = '';
+
+            if (data.length === 0) {
+                container.innerHTML = '<div class="alert alert-info">В избранном пока пусто. Перейдите в <a href="/catalog/">каталог</a></div>';
+                return;
+            }
+
+            data.forEach(item => {
+                const product = item.product_detail;
+                const price = product.discount_price || product.price;
+                const imageUrl = product.image || '/static/images/no-image.png';
+
+                container.innerHTML += `
+                    <div class="col-md-3 mb-4">
+                        <div class="card h-100">
+                            <img src="${imageUrl}" class="card-img-top" alt="${product.name}" style="height: 150px; object-fit: contain;">
+                            <div class="card-body">
+                                <h5 class="card-title">${product.name}</h5>
+                                <strong class="text-primary">${price} руб</strong>
+                                <div class="mt-2">
+                                    <button class="btn btn-primary btn-sm add-to-cart" data-id="${product.id}">В корзину</button>
+                                    <button class="btn btn-danger btn-sm remove-from-wishlist" data-id="${item.id}">Удалить</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+
+            // Добавление в корзину
+            document.querySelectorAll('.add-to-cart').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const productId = btn.dataset.id;
+                    fetch(`/api/cart/add/${productId}/`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCookie('csrftoken') },
+                        body: JSON.stringify({ quantity: 1 })
+                    }).then(() => alert('Товар добавлен в корзину'));
+                });
+            });
+
+            // Удаление из избранного
+            document.querySelectorAll('.remove-from-wishlist').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const wishlistId = btn.dataset.id;
+                    fetch(`/api/wishlist/${wishlistId}/`, {
+                        method: 'DELETE',
+                        headers: { 'Authorization': `Token ${token}` }
+                    }).then(() => location.reload());
+                });
+            });
+        });
+    }
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+</script>
+{% endblock %}

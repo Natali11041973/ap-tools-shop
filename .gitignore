@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+env/
+venv/
+.venv/
+.env
+*.log
+db.sqlite3
+/media/
+
+# Django
+*.pyc
+*.pyo
+*.pyd
+.DS_Store
+migrations/
+*.sqlite3
+
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+dist/
+dist-ssr/
+*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Секреты
+.env
+.venv/

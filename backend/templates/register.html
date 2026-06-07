@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Регистрация</h2>
+<form id="register-form">
+    <input type="text" id="username" placeholder="Логин" required>
+    <input type="email" id="email" placeholder="Email" required>
+    <input type="text" id="phone" placeholder="Телефон">
+    <input type="password" id="password" placeholder="Пароль" required>
+    <input type="password" id="re_password" placeholder="Повторите пароль" required>
+    <button type="submit">Зарегистрироваться</button>
+</form>
+<p id="register-message"></p>
+
+<script>
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const data = {
+            username: document.getElementById('username').value,
+            email: document.getElementById('email').value,
+            phone: document.getElementById('phone').value,
+            password: document.getElementById('password').value,
+            re_password: document.getElementById('re_password').value
+        };
+        const res = await fetch('/api/auth/register/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        const result = await res.json();
+        if (res.ok) {
+            localStorage.setItem('auth_token', result.auth_token);
+            window.location.href = '/profile/';
+        } else {
+            document.getElementById('register-message').innerText = JSON.stringify(result);
+        }
+    });
+</script>
+{% endblock %}

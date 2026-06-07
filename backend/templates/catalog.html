@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="mb-4">Каталог товаров 🔧🎨</h1>
+
+<!-- Фильтры и поиск -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <input type="text" id="search" class="form-control" placeholder="Поиск товаров...">
+    </div>
+    <div class="col-md-3">
+        <select id="category" class="form-select">
+            <option value="">Все категории</option>
+        </select>
+    </div>
+    <div class="col-md-3">
+        <select id="sort" class="form-select">
+            <option value="-created_at">Новинки</option>
+            <option value="price">Цена (по возрастанию)</option>
+            <option value="-price">Цена (по убыванию)</option>
+            <option value="name">Название (А-Я)</option>
+        </select>
+    </div>
+</div>
+
+<!-- Список товаров -->
+<div id="products" class="row">
+    <div class="text-center">Загрузка товаров...</div>
+</div>
+
+<!-- Пагинация -->
+<nav id="pagination" class="mt-4"></nav>
+
+<script>
+    let currentPage = 1;
+
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
+    }
+
+    function loadCategories() {
+        fetch('/api/categories/')
+            .then(res => res.json())
+            .then(data => {
+                const select = document.getElementById('category');
+                if (Array.isArray(data)) {
+                    data.forEach(cat => {
+                        const option = document.createElement('option');
+                        option.value = cat.id;
+                        option.textContent = cat.name;
+                        select.appendChild(option);
+                    });
+                } else {
+                    console.error('Ошибка: данные категорий не являются массивом', data);
+                }
+            })
+            .catch(err => console.error('Ошибка загрузки категорий:', err));
+    }
+
+    function loadProducts() {
+        const params = new URLSearchParams({
+            page: currentPage,
+            search: document.getElementById('search').value,
+            category: document.getElementById('category').value,
+            ordering: document.getElementById('sort').value
+        });
+
+        fetch(`/api/products/?${params}`)
+            .then(res => res.json())
+            .then(data => {
+                const container = document.getElementById('products');
+                container.innerHTML = '';
+
+                data.results.forEach(product => {
+                    const price = product.discount_price ? product.discount_price : product.price;
+                    const oldPrice = product.discount_price ? product.price : null;
+                    const imageUrl = product.image || '/static/images/no-image.png';
+
+                    container.innerHTML += `
+                        <div class="col-md-3 mb-4">
+                            <div class="card h-100">
+                                <img src="${imageUrl}" class="card-img-top" alt="${product.name}" style="height: 200px; object-fit: contain;">
+                                <div class="card-body">
+                                    <h5 class="card-title">${product.name}</h5>
+                                    <p class="card-text">${product.description?.substring(0, 100) || ''}</p>
+                                    <div class="mb-2">
+                                        <strong class="text-primary">${price} руб</strong>
+                                        ${oldPrice ? `<span class="text-muted text-decoration-line-through ms-2">${oldPrice} руб</span>` : ''}
+                                    </div>
+                                    <button class="btn btn-primary add-to-cart" data-id="${product.id}">В корзину</button>
+                                    <button class="btn btn-outline-danger add-to-wishlist" data-id="${product.id}">❤️</button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                const pagination = document.getElementById('pagination');
+                pagination.innerHTML = '';
+                if (data.previous) {
+                    pagination.innerHTML += `<button class="btn btn-secondary me-2" onclick="changePage(${currentPage - 1})">← Назад</button>`;
+                }
+                if (data.next) {
+                    pagination.innerHTML += `<button class="btn btn-secondary" onclick="changePage(${currentPage + 1})">Вперёд →</button>`;
+                }
+            });
+    }
+
+    function changePage(page) {
+        currentPage = page;
+        loadProducts();
+    }
+
+    document.getElementById('search').addEventListener('input', () => { currentPage = 1; loadProducts(); });
+    document.getElementById('category').addEventListener('change', () => { currentPage = 1; loadProducts(); });
+    document.getElementById('sort').addEventListener('change', () => { currentPage = 1; loadProducts(); });
+
+    document.addEventListener('click', (e) => {
+        if (e.target.classList.contains('add-to-cart')) {
+            const productId = e.target.dataset.id;
+            fetch(`/api/cart/add/${productId}/`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({ quantity: 1 })
+            })
+            .then(response => {
+                if (response.ok) {
+                    alert('Товар добавлен в корзину');
+                    fetch('/api/cart/')
+                        .then(res => res.json())
+                        .then(data => {
+                            document.getElementById('cart-count').innerText = data.cart_count || 0;
+                        });
+                } else {
+                    alert('Ошибка при добавлении товара');
+                }
+            })
+            .catch(error => console.error('Ошибка:', error));
+        }
+
+        if (e.target.classList.contains('add-to-wishlist')) {
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                alert('Пожалуйста, войдите в аккаунт, чтобы добавить товар в избранное');
+                window.location.href = '/login/';
+                return;
+            }
+            const productId = e.target.dataset.id;
+            fetch('/api/wishlist/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Token ${token}`,
+                    'X-CSRFToken': getCookie('csrftoken')
+                },
+                body: JSON.stringify({ product: productId })
+            })
+            .then(response => {
+                if (response.ok) {
+                    alert('Товар добавлен в избранное');
+                } else {
+                    alert('Ошибка при добавлении в избранное');
+                }
+            });
+        }
+    });
+
+    loadCategories();
+    loadProducts();
+</script>
+{% endblock %}

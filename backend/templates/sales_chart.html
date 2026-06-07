@@ -1,0 +1,48 @@
+<html>
+<head>
+    <title>График продаж</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial; padding: 20px; }
+        canvas { max-width: 800px; margin: 0 auto; display: block; }
+        h1 { text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>Динамика продаж (последние 30 дней)</h1>
+    <canvas id="salesChart"></canvas>
+
+    <script>
+        fetch('/api/analytics/sales-chart/?days=30', {
+            headers: {
+                'Authorization': 'Token 17acb399334ae606739abf20f7e65119ab8fef75'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        label: 'Выручка (руб)',
+                        data: data.total_sales,
+                        borderColor: 'blue',
+                        backgroundColor: 'rgba(0,0,255,0.1)',
+                        tension: 0.3,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        tooltip: { callbacks: { label: (ctx) => `${ctx.raw} руб` } }
+                    }
+                }
+            });
+        })
+        .catch(err => console.error('Ошибка загрузки графика:', err));
+    </script>
+</body>
+</html>

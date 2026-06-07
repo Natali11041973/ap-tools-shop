@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h1 class="mb-4">🛒 Корзина</h1>
+
+<div id="cart-content">
+    <div class="text-center">Загрузка корзины...</div>
+</div>
+
+<script>
+    function loadCart() {
+        fetch('/api/cart/')
+            .then(res => res.json())
+            .then(data => {
+                const container = document.getElementById('cart-content');
+                
+                if (data.cart_items.length === 0) {
+                    container.innerHTML = '<div class="alert alert-info">Корзина пуста. Перейдите в <a href="/catalog/">каталог</a></div>';
+                    return;
+                }
+
+                let html = '<div class="table-responsive"><table class="table">';
+                html += '<thead><tr><th>Товар</th><th>Цена</th><th>Количество</th><th>Сумма</th><th></th></tr></thead><tbody>';
+                
+                data.cart_items.forEach(item => {
+                    html += `
+                        <tr>
+                            <td>${item.name}</td>
+                            <td>${item.price} руб</td>
+                            <td>
+                                <input type="number" value="${item.quantity}" min="1" class="form-control quantity" style="width: 80px;" data-id="${item.id}">
+                            </td>
+                            <td>${item.total_price} руб</td>
+                            <td><button class="btn btn-danger btn-sm remove-item" data-id="${item.id}">Удалить</button></td>
+                        </tr>
+                    `;
+                });
+                
+                html += `<tr class="table-active"><td colspan="3"><strong>Итого</strong></td><td colspan="2"><strong>${data.total_price} руб</strong></td></tr>`;
+                html += '</tbody></table></div>';
+                html += '<div class="mt-3"><a href="/checkout/" class="btn btn-success">Оформить заказ</a></div>';
+                
+                container.innerHTML = html;
+
+                // Обновление количества
+                document.querySelectorAll('.quantity').forEach(input => {
+                    input.addEventListener('change', (e) => {
+                        const productId = e.target.dataset.id;
+                        const quantity = e.target.value;
+                        fetch(`/api/cart/update/${productId}/`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ quantity: parseInt(quantity) }) })
+                            .then(() => loadCart());
+                    });
+                });
+
+                // Удаление товара
+                document.querySelectorAll('.remove-item').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const productId = e.target.dataset.id;
+                        fetch(`/api/cart/remove/${productId}/`, { method: 'POST' })
+                            .then(() => loadCart());
+                    });
+                });
+            });
+    }
+
+    loadCart();
+</script>
+{% endblock %}
